@@ -56,7 +56,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 
     /*
      * ,-----------------------------------------.                    ,-----------------------------------------.
-     * |      |      |  F2  |  F3  |  F4  |  F5  |                    |  F6  |  F7  |  F8  |  F9  |      |      |
+     * |Effct-|Effct+|  F2  |  F3  |  F4  |  F5  |                    |  F6  |  F7  |  F8  |  F9  |Brght-|Brght+|
      * |------+------+------+------+------+------|                    |------+------+------+------+------+------|
      * |RGB on|  F1  |Effct-|Effct+|Brght-|Brght+|                    |      |      |  Up  |      | F10  | F11  |
      * |------+------+------+------+------+------+------.      ,------+------+------+------+------+------+------|
@@ -66,11 +66,13 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * |------+------+------+------+------+------+------'      `------+------+------+------+------+------+------|
      * |      |      |      |      | Mute |  Play  |                |  Caps  | Mute | Prev | Next | Vol- | Vol+ |
      * `-----------------------------------------'                `-----------------------------------------'
-     * The new top keys, the scratchpad key and the English/Japanese key pass through
-     * (_______), so they still work with FN held.
+     * The scratchpad key and the English/Japanese key pass through (_______), so they still
+     * work with FN held. With FN held, play/pause and next track step back and forward through
+     * the lighting effects (like FN + W / E), and the volume keys dim and brighten the LEDs
+     * (like FN + R / T).
      */
     [_FN] = LAYOUT(
-        _______, _______, KC_F2,   KC_F3,   KC_F4,   KC_F5,                               KC_F6,   KC_F7,   KC_F8,   KC_F9,   _______, _______,
+        RM_PREV, RM_NEXT, KC_F2,   KC_F3,   KC_F4,   KC_F5,                               KC_F6,   KC_F7,   KC_F8,   KC_F9,   RM_VALD, RM_VALU,
         RM_TOGG, KC_F1,   RM_PREV, RM_NEXT, RM_VALD, RM_VALU,                             XXXXXXX, XXXXXXX, KC_UP,   XXXXXXX, KC_F10,  KC_F11,
         XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_VOLD, KC_VOLU, _______,          _______,  KC_H,    KC_LEFT, KC_DOWN, KC_RGHT, XXXXXXX, KC_F12,
         XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, KC_MPRV, KC_MNXT, _______,          KC_MPLY,  KC_TILD, KC_BSLS, KC_PIPE, XXXXXXX, XXXXXXX, KC_PSCR,

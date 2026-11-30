@@ -15,6 +15,8 @@ rsync -a --delete "$HERE/qmk/lazydragon64/" "$QMK_HOME/keyboards/lazydragon64/"
 cd "$QMK_HOME"
 for side in left right; do
     qmk compile -kb "lazydragon64/$side" -km "$KEYMAP"
-    cp ".build/lazydragon64_${side}_${KEYMAP}.uf2" "$HERE/lazydragon64_${side}.uf2"
+    # the default keymap keeps the plain names; others get theirs appended
+    out="lazydragon64_${side}.uf2"; [ "$KEYMAP" = default ] || out="lazydragon64_${side}_${KEYMAP}.uf2"
+    cp ".build/lazydragon64_${side}_${KEYMAP}.uf2" "$HERE/$out"
+    echo "Built $HERE/$out"
 done
-echo "Built $HERE/lazydragon64_left.uf2 and $HERE/lazydragon64_right.uf2"

@@ -112,12 +112,19 @@ def dragon_simplified(raw, s, speck=(0.65, 5.0), pile=(25.0, -1.7), hole_fill=0.
 
 # ---------------------------------------------------------------- mushroom house
 MUSHROOM_JSON = os.path.join(HERE, "mushroom_art.json")   # mushroom_house.png, traced
+SHEEP_JSON = os.path.join(HERE, "sheep_art.json")         # sheep_logo.png, traced
+ART_JSON = {"mushroom": MUSHROOM_JSON, "sheep": SHEEP_JSON}
+
+def art_raw(name):
+    """A traced drawing for embossing (trace_art.py at 100 mm wide, no dilation), centred,
+    v up; ink is the drawing's black.
+    - mushroom (2026-11-28): the mushroom house with two sleeping sheep.
+    - sheep (2026-11-30): two sleepy sheep under a crescent moon and three stars, the logo
+      with its lettering removed (sheep_logo.png: everything below the drawing blanked)."""
+    return even_odd(json.load(open(ART_JSON[name]))["loops"])
 
 def mushroom_raw():
-    """2026-11-28: the mushroom house with two sleeping sheep (mushroom_house.png, traced by
-    trace_art.py at 100 mm wide with no dilation), centred, v up. Ink is the drawing's black:
-    its lines, the sheep's faces, ears and legs."""
-    return even_odd(json.load(open(MUSHROOM_JSON))["loops"])
+    return art_raw("mushroom")
 
 def fit_corner(outline, raw, width, margin=6.0, toward=(1, -1)):
     """2026-11-28: the scale that makes the drawing `width` mm wide, and the centre that

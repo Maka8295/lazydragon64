@@ -22,15 +22,21 @@
 #   redrawn as a clean oval (cover_art.coins_redrawn). Each lid gets its own unmirrored copy.
 # Print each lid top-down: the drawing is then on the first layer, like the case undersides,
 # and nothing needs support.
-# 2026-11-28: COVER_RIGHT_ART=mushroom builds only an alternative right lid, "lazydragon64
-# Cover Right Mushroom House": the mushroom house with two sleeping sheep
-# (mushroom_house.png, traced into mushroom_art.json) embossed RELIEF_RAISE on the top and
-# made printable by cover_art.relief_printable. It is COVER_MUSHROOM_W mm wide (70, about
-# half the lid; feedback: smaller and down at the end looks cuter), tucked into the lid's
-# front corner at the outer end, COVER_MUSHROOM_MARGIN (6 mm) inside the edge
-# (cover_art.fit_corner). COVER_MUSHROOM_W=0 gives the first version: as large as fits
-# ART_MARGIN inside the edge, centred like the dragon. Raised art can't go on the plate, so that lid
-# prints top-up, with supports from the plate under its ceiling.
+# 2026-11-28: COVER_RIGHT_ART=mushroom or sheep builds only an alternative right lid with
+# that drawing (cover_art.art_raw) embossed RELIEF_RAISE on the top, made printable by
+# cover_art.relief_printable:
+# - COVER_ART_W (mm) > 0 tucks it, that wide, into the lid's front corner at the outer end,
+#   COVER_ART_MARGIN (6 mm) inside the edge (cover_art.fit_corner);
+# - COVER_ART_W=0 makes it as large as fits ART_MARGIN inside the edge, centred like the
+#   dragon.
+# mushroom (the mushroom house, "lazydragon64 Cover Right Mushroom House") defaults to 70 mm
+# in the corner (feedback: smaller and down at the end looks cuter); sheep (2026-11-30, the
+# sheep logo without its lettering) to the whole lid, "Cover Right Sheep", or "Cover Right
+# Sheep Corner" with a width. (COVER_MUSHROOM_W / _MARGIN still work as the old names.)
+# Raised art can't go on the plate, so these lids print top-up, with supports from the plate
+# under the ceiling. 2026-11-30: COVER_ART_RELIEF=cut engraves the drawing ART_DEPTH into the
+# top instead (the sheep's default; the mushroom's is raise), and that lid prints top-down
+# like the dragon lids, with nothing to support.
 import os, sys, time, json, math, re
 import FreeCAD as App, Part, Mesh
 from FreeCAD import Vector as V
@@ -38,7 +44,7 @@ HERE = os.path.expanduser("~/PCBs/lazydragon64/case-new-outline")
 sys.path.insert(0, HERE)
 import importlib, cover_art; importlib.reload(cover_art)
 from cover_art import polys, window, dragon_raw, fit_dragon, dragon_simplified, coins_redrawn, window_layout, mitred_offset
-from cover_art import mushroom_raw, relief_printable, fit_corner
+from cover_art import art_raw, relief_printable, fit_corner
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 from shapely import affinity
@@ -64,10 +70,13 @@ WIN_H = Z_TOP - CHAMFER - WIN_TOP_GAP - (Z_RIM + WIN_BOTTOM)
 WIN_GAP, WIN_RAISE, WIN_EMBED = 2.4, 0.8, 0.3
 ART_DEPTH, ART_MARGIN = 0.6, 3.0
 RIGHT_ART = os.environ.get("COVER_RIGHT_ART", "dragon")
-assert RIGHT_ART in ("dragon", "mushroom"), "COVER_RIGHT_ART must be dragon or mushroom"
+assert RIGHT_ART in ("dragon", "mushroom", "sheep"), "COVER_RIGHT_ART must be dragon, mushroom or sheep"
 RELIEF_RAISE, RELIEF_EMBED = 0.6, 0.3      # embossed art: height above the top, and into it
-MUSHROOM_W = float(os.environ.get("COVER_MUSHROOM_W", "70"))
-MUSHROOM_MARGIN = float(os.environ.get("COVER_MUSHROOM_MARGIN", "6.0"))
+RELIEF = os.environ.get("COVER_ART_RELIEF", "cut" if RIGHT_ART == "sheep" else "raise")
+assert RELIEF in ("raise", "cut"), "COVER_ART_RELIEF must be raise or cut"
+ART_W = float(os.environ.get("COVER_ART_W", os.environ.get("COVER_MUSHROOM_W", "70" if RIGHT_ART == "mushroom" else "0")))
+ART_CORNER_MARGIN = float(os.environ.get("COVER_ART_MARGIN", os.environ.get("COVER_MUSHROOM_MARGIN", "6.0")))
+RIGHT_NAME = "Right Mushroom House" if RIGHT_ART == "mushroom" else "Right Sheep" + (" Corner" if ART_W > 0 else "")
 os.makedirs(OUT, exist_ok=True)
 t0 = time.time()
 
@@ -186,27 +195,29 @@ def engrave(shape, outline, tag):
     return res, art
 
 def emboss(shape, outline, tag):
-    raw = mushroom_raw()
-    if MUSHROOM_W > 0:      # the right lid's outer end is its +x side, the front is -y
-        s, cx, cy = fit_corner(outline, raw, MUSHROOM_W, MUSHROOM_MARGIN, toward=(1, -1))
+    raw = art_raw(RIGHT_ART)
+    if ART_W > 0:           # the right lid's outer end is its +x side, the front is -y
+        s, cx, cy = fit_corner(outline, raw, ART_W, ART_CORNER_MARGIN, toward=(1, -1))
     else:
         s, cx, cy = fit_dragon(outline, raw, ART_MARGIN)
     art = affinity.translate(relief_printable(raw, s), cx, cy)
-    assert outline.buffer(-min(ART_MARGIN, MUSHROOM_MARGIN) + 0.5).contains(art)
-    tool = prism(art, Z_TOP - RELIEF_EMBED, Z_TOP + RELIEF_RAISE)
+    assert outline.buffer(-min(ART_MARGIN, ART_CORNER_MARGIN) + 0.5).contains(art)
     t1 = time.time()
-    res = shape.fuse(tool).removeSplitter()
-    log(tag, "mushroom house scale %.4f (%.1f x %.1f mm) centre (%.2f, %.2f), %d pieces, raised area %.1f mm2"
-        % (s, art.bounds[2] - art.bounds[0], art.bounds[3] - art.bounds[1], cx, cy, len(polys(art)), art.area),
+    if RELIEF == "cut":     # engraved ART_DEPTH, like the dragon
+        res = shape.cut(prism(art, Z_TOP - ART_DEPTH, Z_TOP + 0.5)).removeSplitter()
+    else:
+        res = shape.fuse(prism(art, Z_TOP - RELIEF_EMBED, Z_TOP + RELIEF_RAISE)).removeSplitter()
+    log(tag, "%s %s, scale %.4f (%.1f x %.1f mm) centre (%.2f, %.2f), %d pieces, area %.1f mm2"
+        % (RIGHT_ART, "engraved" if RELIEF == "cut" else "raised", s, art.bounds[2] - art.bounds[0], art.bounds[3] - art.bounds[1], cx, cy, len(polys(art)), art.area),
         "| valid", res.isValid(), "solids", len(res.Solids), "t %.1f" % (time.time() - t1))
     assert len(res.Solids) == 1 and res.isValid()
     return res, art
 
 right = left.mirror(V(0, 0, 0), V(1, 0, 0))     # the right case is the left one mirrored in x = 0
 OR = affinity.scale(O, -1, 1, origin=(0, 0))
-if RIGHT_ART == "mushroom":
+if RIGHT_ART != "dragon":
     right, art_r = emboss(right, OR, "right")
-    outputs = [("Right Mushroom House", right)]
+    outputs = [(RIGHT_NAME, right)]
 else:
     left, art_l = engrave(left, O, "left")
     right, art_r = engrave(right, OR, "right")

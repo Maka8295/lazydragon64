@@ -29,7 +29,7 @@ src = open(os.path.join(QMK, "drivers/oled/glcdfont.c")).read()
 src = re.sub(r"/\*.*?\*/", "", re.sub(r"//[^\n]*", "", src), flags=re.S)  # hex in comments would shift every glyph
 body = src[src.index("font[] PROGMEM = {"):]
 font = [int(h, 16) for h in re.findall(r"0x([0-9A-Fa-f]{2})", body[:body.index("};")])]
-CHARS = " -0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+CHARS = " -0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/"   # "/" for the lighting notice (2026-11-30)
 assert len(font) >= 256 * 6 - 32 * 6, len(font)
 glyphs = [font[ord(c) * 6: ord(c) * 6 + 5] for c in CHARS]
 

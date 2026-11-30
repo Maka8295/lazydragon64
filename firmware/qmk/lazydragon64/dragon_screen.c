@@ -177,6 +177,117 @@ static void draw_bars(void) {
     }
 }
 
+/* ------------------------------------------------------------------ lighting notice */
+
+// 2026-11-30: on the flight screen, changing the lighting effect (FN + next track, FN + E/W)
+// or turning the LEDs on or off shows the effect's name for NOTICE_MS instead of the dragon,
+// with its place in the list underneath. The flight keeps running underneath, so it carries
+// on where it was. The right half watches the shared RGB settings, which the split link
+// copies from the master, so this works whichever half is plugged in. For the first
+// NOTICE_QUIET ms after power-up it only watches: until the first sync the other half's
+// own saved effect can differ from the master's.
+#define NOTICE_MS 2000
+#define NOTICE_QUIET 4000
+
+// up to two words of five letters (the screen is 32 px wide, 6 px a letter)
+static void light_name(uint8_t mode, const char **a, const char **b) {
+    *a = "LIGHT", *b = "";
+    switch (mode) {
+        case RGB_MATRIX_SOLID_COLOR: *a = "SOLID"; break;
+#ifdef ENABLE_RGB_MATRIX_BREATHING
+        case RGB_MATRIX_BREATHING: *a = "PULSE"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_BAND_SPIRAL_VAL
+        case RGB_MATRIX_BAND_SPIRAL_VAL: *a = "SWIRL"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_CYCLE_ALL
+        case RGB_MATRIX_CYCLE_ALL: *a = "HUE", *b = "CYCLE"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_CYCLE_LEFT_RIGHT
+        case RGB_MATRIX_CYCLE_LEFT_RIGHT: *a = "HUE", *b = "SWEEP"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_CYCLE_UP_DOWN
+        case RGB_MATRIX_CYCLE_UP_DOWN: *a = "HUE", *b = "UP-DN"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_CYCLE_OUT_IN
+        case RGB_MATRIX_CYCLE_OUT_IN: *a = "HUE", *b = "RINGS"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_CYCLE_PINWHEEL
+        case RGB_MATRIX_CYCLE_PINWHEEL: *a = "PIN", *b = "WHEEL"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_CYCLE_SPIRAL
+        case RGB_MATRIX_CYCLE_SPIRAL: *a = "HUE", *b = "TWIST"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_GRADIENT_LEFT_RIGHT
+        case RGB_MATRIX_GRADIENT_LEFT_RIGHT: *a = "FADE", *b = "L-R"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_GRADIENT_UP_DOWN
+        case RGB_MATRIX_GRADIENT_UP_DOWN: *a = "FADE", *b = "UP-DN"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_HUE_BREATHING
+        case RGB_MATRIX_HUE_BREATHING: *a = "HUE", *b = "PULSE"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_HUE_WAVE
+        case RGB_MATRIX_HUE_WAVE: *a = "HUE", *b = "WAVE"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_RAINBOW_BEACON
+        case RGB_MATRIX_RAINBOW_BEACON: *a = "BEAM"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_RAINBOW_MOVING_CHEVRON
+        case RGB_MATRIX_RAINBOW_MOVING_CHEVRON: *a = "ARROW"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_JELLYBEAN_RAINDROPS
+        case RGB_MATRIX_JELLYBEAN_RAINDROPS: *a = "JELLY", *b = "DROPS"; break;
+#endif
+#ifdef ENABLE_RGB_MATRIX_PIXEL_RAIN
+        case RGB_MATRIX_PIXEL_RAIN: *a = "PIXEL", *b = "RAIN"; break;
+#endif
+        case RGB_MATRIX_CUSTOM_DUNGEON_BREATH: *a = "MOSS", *b = "BRASS"; break;
+        case RGB_MATRIX_CUSTOM_EMBER_GLOW: *a = "GOLD", *b = "RED"; break;
+        case RGB_MATRIX_CUSTOM_EMBER_SKY: *a = "GOLD", *b = "BLUE"; break;
+    }
+}
+
+static void draw_centred(const char *s, int y) {
+    draw_text(s, (32 - (6 * (int)strlen(s) - 1)) / 2, y, 1, 6, true);
+}
+
+static uint8_t  seen_mode;
+static bool     seen_on, notice;
+static uint32_t notice_at;
+
+// draws the notice and returns true while it is showing
+static bool light_notice(uint32_t t) {
+    uint8_t mode = rgb_matrix_get_mode();
+    bool    on   = rgb_matrix_is_enabled();
+    if (t < NOTICE_QUIET) {
+        seen_mode = mode, seen_on = on;
+        return false;
+    }
+    if (mode != seen_mode || on != seen_on) {
+        seen_mode = mode, seen_on = on;
+        notice = true, notice_at = t;
+    }
+    if (notice && t - notice_at >= NOTICE_MS) notice = false;
+    if (!notice) return false;
+    memset(fb, 0, sizeof(fb));
+    draw_pill("RGB", 0, true);
+    const char *a = "OFF", *b = "";
+    if (on) light_name(mode, &a, &b);
+    draw_centred(a, b[0] ? 52 : 58);
+    if (b[0]) draw_centred(b, 64);
+    if (on) { // its place in the list, e.g. "19/20"
+        char    n[8];
+        uint8_t i = 0, total = RGB_MATRIX_EFFECT_MAX - 1;
+        if (mode >= 10) n[i++] = '0' + mode / 10;
+        n[i++] = '0' + mode % 10, n[i++] = '/';
+        if (total >= 10) n[i++] = '0' + total / 10;
+        n[i++] = '0' + total % 10, n[i] = 0;
+        draw_centred(n, 117);
+    }
+    return true;
+}
+
 /* ------------------------------------------------------------------ one frame */
 
 static uint32_t kick_at, frames;
@@ -184,6 +295,7 @@ static uint32_t kick_at, frames;
 static void draw_frame(uint32_t t, bool kick) {
     if (LD64_SCREEN_FLIGHT) {
         flight_draw(fb, t, get_current_wpm());
+        light_notice(t); // draws over the flight while it's showing
         return;
     }
     uint8_t layer  = get_highest_layer(layer_state | default_layer_state);
