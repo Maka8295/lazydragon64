@@ -113,14 +113,18 @@ def dragon_simplified(raw, s, speck=(0.65, 5.0), pile=(25.0, -1.7), hole_fill=0.
 # ---------------------------------------------------------------- mushroom house
 MUSHROOM_JSON = os.path.join(HERE, "mushroom_art.json")   # mushroom_house.png, traced
 SHEEP_JSON = os.path.join(HERE, "sheep_art.json")         # sheep_logo.png, traced
-ART_JSON = {"mushroom": MUSHROOM_JSON, "sheep": SHEEP_JSON}
+DRAGON_RAW_JSON = os.path.join(HERE, "dragon_raw_art.json")   # ~/Pictures/dragon.jpg, traced as drawn
+ART_JSON = {"mushroom": MUSHROOM_JSON, "sheep": SHEEP_JSON, "dragon-raw": DRAGON_RAW_JSON}
 
 def art_raw(name):
     """A traced drawing for embossing (trace_art.py at 100 mm wide, no dilation), centred,
     v up; ink is the drawing's black.
     - mushroom (2026-11-28): the mushroom house with two sleeping sheep.
     - sheep (2026-11-30): two sleepy sheep under a crescent moon and three stars, the logo
-      with its lettering removed (sheep_logo.png: everything below the drawing blanked)."""
+      with its lettering removed (sheep_logo.png: everything below the drawing blanked).
+    - dragon-raw (2026-12-01): the Lazy Dragon drawing with its lettering, traced from
+      ~/Pictures/dragon.jpg at 112.5 mm wide with no dilation, unlike dragon_art.json (1 px
+      thicker lines), and meant to be used exactly as drawn."""
     return even_odd(json.load(open(ART_JSON[name]))["loops"])
 
 def mushroom_raw():

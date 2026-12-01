@@ -37,6 +37,12 @@
 # under the ceiling. 2026-11-30: COVER_ART_RELIEF=cut engraves the drawing ART_DEPTH into the
 # top instead (the sheep's default; the mushroom's is raise), and that lid prints top-down
 # like the dragon lids, with nothing to support.
+# 2026-12-01: COVER_LEFT_ART=dragon-raw builds only an alternative left lid, "Cover Left Dragon
+# Corner": the Lazy Dragon drawing exactly as drawn (cover_art.art_raw("dragon-raw"), the
+# undilated trace of ~/Pictures/dragon.jpg, with none of the printing edits: no simplified
+# hoard, redrawn coins or relief_printable), engraved ART_DEPTH and by default 78 mm wide in
+# the left lid's front corner at its outer end (about the sheep corner's area). COVER_ART_W=0
+# makes it full-size and centred ("Cover Left Dragon"). Prints top-down like the dragon lids.
 import os, sys, time, json, math, re
 import FreeCAD as App, Part, Mesh
 from FreeCAD import Vector as V
@@ -71,12 +77,17 @@ WIN_GAP, WIN_RAISE, WIN_EMBED = 2.4, 0.8, 0.3
 ART_DEPTH, ART_MARGIN = 0.6, 3.0
 RIGHT_ART = os.environ.get("COVER_RIGHT_ART", "dragon")
 assert RIGHT_ART in ("dragon", "mushroom", "sheep"), "COVER_RIGHT_ART must be dragon, mushroom or sheep"
+LEFT_ART = os.environ.get("COVER_LEFT_ART", "dragon")
+assert LEFT_ART in ("dragon", "dragon-raw"), "COVER_LEFT_ART must be dragon or dragon-raw"
+assert LEFT_ART == "dragon" or RIGHT_ART == "dragon", "build one alternative lid at a time"
+ALT_ART = RIGHT_ART if RIGHT_ART != "dragon" else LEFT_ART
 RELIEF_RAISE, RELIEF_EMBED = 0.6, 0.3      # embossed art: height above the top, and into it
-RELIEF = os.environ.get("COVER_ART_RELIEF", "cut" if RIGHT_ART == "sheep" else "raise")
+RELIEF = os.environ.get("COVER_ART_RELIEF", "raise" if ALT_ART == "mushroom" else "cut")
 assert RELIEF in ("raise", "cut"), "COVER_ART_RELIEF must be raise or cut"
-ART_W = float(os.environ.get("COVER_ART_W", os.environ.get("COVER_MUSHROOM_W", "70" if RIGHT_ART == "mushroom" else "0")))
+ART_W = float(os.environ.get("COVER_ART_W", os.environ.get("COVER_MUSHROOM_W", {"mushroom": "70", "dragon-raw": "78"}.get(ALT_ART, "0"))))
 ART_CORNER_MARGIN = float(os.environ.get("COVER_ART_MARGIN", os.environ.get("COVER_MUSHROOM_MARGIN", "6.0")))
 RIGHT_NAME = "Right Mushroom House" if RIGHT_ART == "mushroom" else "Right Sheep" + (" Corner" if ART_W > 0 else "")
+LEFT_NAME = "Left Dragon" + (" Corner" if ART_W > 0 else "")
 os.makedirs(OUT, exist_ok=True)
 t0 = time.time()
 
@@ -194,13 +205,14 @@ def engrave(shape, outline, tag):
     assert len(res.Solids) == 1 and res.isValid()
     return res, art
 
-def emboss(shape, outline, tag):
-    raw = art_raw(RIGHT_ART)
-    if ART_W > 0:           # the right lid's outer end is its +x side, the front is -y
-        s, cx, cy = fit_corner(outline, raw, ART_W, ART_CORNER_MARGIN, toward=(1, -1))
+def emboss(shape, outline, tag, name, toward):
+    raw = art_raw(name)
+    if ART_W > 0:           # toward: the outer end (+x on the right lid, -x on the left), front (-y)
+        s, cx, cy = fit_corner(outline, raw, ART_W, ART_CORNER_MARGIN, toward=toward)
     else:
         s, cx, cy = fit_dragon(outline, raw, ART_MARGIN)
-    art = affinity.translate(relief_printable(raw, s), cx, cy)
+    art = affinity.scale(raw, s, s, origin=(0, 0)) if name == "dragon-raw" else relief_printable(raw, s)
+    art = affinity.translate(art, cx, cy)
     assert outline.buffer(-min(ART_MARGIN, ART_CORNER_MARGIN) + 0.5).contains(art)
     t1 = time.time()
     if RELIEF == "cut":     # engraved ART_DEPTH, like the dragon
@@ -208,7 +220,7 @@ def emboss(shape, outline, tag):
     else:
         res = shape.fuse(prism(art, Z_TOP - RELIEF_EMBED, Z_TOP + RELIEF_RAISE)).removeSplitter()
     log(tag, "%s %s, scale %.4f (%.1f x %.1f mm) centre (%.2f, %.2f), %d pieces, area %.1f mm2"
-        % (RIGHT_ART, "engraved" if RELIEF == "cut" else "raised", s, art.bounds[2] - art.bounds[0], art.bounds[3] - art.bounds[1], cx, cy, len(polys(art)), art.area),
+        % (name, "engraved" if RELIEF == "cut" else "raised", s, art.bounds[2] - art.bounds[0], art.bounds[3] - art.bounds[1], cx, cy, len(polys(art)), art.area),
         "| valid", res.isValid(), "solids", len(res.Solids), "t %.1f" % (time.time() - t1))
     assert len(res.Solids) == 1 and res.isValid()
     return res, art
@@ -216,8 +228,11 @@ def emboss(shape, outline, tag):
 right = left.mirror(V(0, 0, 0), V(1, 0, 0))     # the right case is the left one mirrored in x = 0
 OR = affinity.scale(O, -1, 1, origin=(0, 0))
 if RIGHT_ART != "dragon":
-    right, art_r = emboss(right, OR, "right")
+    right, art_r = emboss(right, OR, "right", RIGHT_ART, (1, -1))
     outputs = [(RIGHT_NAME, right)]
+elif LEFT_ART != "dragon":
+    left, art_l = emboss(left, O, "left", LEFT_ART, (-1, -1))
+    outputs = [(LEFT_NAME, left)]
 else:
     left, art_l = engrave(left, O, "left")
     right, art_r = engrave(right, OR, "right")
