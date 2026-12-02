@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Each half picks its screen in its own config.h. With LD64_SCREEN_FLIGHT set (the right
-// half) the screen shows the dragon flying over the land, seen from above (flight_scene.c).
-// Otherwise (the left half) it shows the dragon on its hoard with the indicators below.
+// half) the screen shows the dragon in flight, seen from above: with LD64_SCREEN_SNACK too
+// (the right half since 2026-12-03) eating stars in the night sky (snack_scene.c), without
+// it flying over the land (flight_scene.c). Otherwise (the left half) it shows the dragon
+// on its hoard with the indicators below.
 //
 // The screen stands upright, so everything here is drawn on a 32 x 128 portrait canvas:
 //
@@ -31,6 +33,7 @@
 #include <string.h>
 #include "dragon_art.h"
 #include "flight_scene.h"
+#include "snack_scene.h"
 
 #ifndef LD64_OLED_ADDRESS
 #    define LD64_OLED_ADDRESS 0x3C // 7-bit address of the 0.91" SSD1306 modules
@@ -49,6 +52,9 @@
 #endif
 #ifndef LD64_SCREEN_FLIGHT
 #    define LD64_SCREEN_FLIGHT 0 // 1: the flying dragon instead of the hoard and indicators
+#endif
+#ifndef LD64_SCREEN_SNACK
+#    define LD64_SCREEN_SNACK 0 // with LD64_SCREEN_FLIGHT, 1: it eats stars in the night sky instead of flying over the land
 #endif
 
 #define FRAME_MS (LD64_SCREEN_FLIGHT ? 33 : 50) // the flight scrolls, so it runs at 30 fps
@@ -294,7 +300,10 @@ static uint32_t kick_at, frames;
 
 static void draw_frame(uint32_t t, bool kick) {
     if (LD64_SCREEN_FLIGHT) {
-        flight_draw(fb, t, get_current_wpm());
+        if (LD64_SCREEN_SNACK)
+            snack_draw(fb, t, get_current_wpm());
+        else
+            flight_draw(fb, t, get_current_wpm());
         light_notice(t); // draws over the flight while it's showing
         return;
     }

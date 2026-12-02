@@ -12,6 +12,9 @@
 /* OLED orientation: upside down at 0 on the first built right half (2026-11-25). */
 #define LD64_OLED_FLIP 1
 
-/* Screen: the dragon flying over the land, seen from above (flight_scene.c). The left
- * half keeps the dragon on its hoard with the layer, WPM and Caps Lock indicators. */
+/* Screen: the dragon in flight, seen from above. Since 2026-12-03 it eats stars in the
+ * night sky (Star Snack, snack_scene.c); LD64_SCREEN_SNACK 0 brings back the flight over
+ * the land (flight_scene.c). The left half keeps the dragon on its hoard with the layer,
+ * WPM and Caps Lock indicators. */
 #define LD64_SCREEN_FLIGHT 1
+#define LD64_SCREEN_SNACK 1

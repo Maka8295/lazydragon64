@@ -10,7 +10,7 @@
 <img src="images/case-left.png" alt="" width="49%"> <img src="images/case-right.png" alt="" width="49%">
 <img src="images/case-bottom.png" alt="" width="49%"> <img src="images/cover.png" alt="" width="49%">
 </p>
-<p align="center"><img src="images/oled-hoard.gif" alt="" width="15%"> <img src="images/oled-flight.gif" alt="" width="15%"></p>
+<p align="center"><img src="images/oled-hoard.gif" alt="" width="15%"> <img src="images/oled-star-snack.gif" alt="" width="15%"></p>
 
 ## Features
 
